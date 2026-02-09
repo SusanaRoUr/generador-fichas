@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador de Fichas de Iniciativa</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @media print {
+            @page {
+                size: A4 landscape;
+                margin: 3mm;
+            }
+            body { 
+                margin: 0 !important; 
+                padding: 0 !important;
+            }
+            #app > div > div > div:first-child { 
+                display: none !important; 
+            }
+            #ficha-preview { 
+                box-shadow: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                border-radius: 0 !important;
+                transform: scale(0.95);
+                transform-origin: top left;
+                width: 1280px !important;
+                max-width: none !important;
+                page-break-inside: avoid !important;
+                page-break-after: avoid !important;
+            }
+            html, body {
+                overflow: hidden !important;
+            }
+            /* Forzar impresión de colores de fondo */
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+                color-adjust: exact !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="app"></div>
+
+    <script type="text/babel">
+        const { useState } = React;
+
+        function InitiativeGenerator() {
+            const [formData, setFormData] = useState({
+                nombre: '',
+                descripcion: '',
+                retos: [''],
+                soluciones: [''],
+                factores: [''],
+                kpis: [''],
+                observaciones: '',
+                trimestre: [],
+                impacto: 'bajo',
+                friccion: 'baja'
+            });
+
+            const [showPreview, setShowPreview] = useState(false);
+
+            const addField = (field) => {
+                setFormData(prev => ({
+                    ...prev,
+                    [field]: [...prev[field], '']
+                }));
+            };
+
+            const removeField = (field, index) => {
+                setFormData(prev => ({
+                    ...prev,
+                    [field]: prev[field].filter((_, i) => i !== index)
+                }));
+            };
+
+            const updateField = (field, index, value) => {
+                setFormData(prev => ({
+                    ...prev,
+                    [field]: prev[field].map((item, i) => i === index ? value : item)
+                }));
+            };
+
+            const handleKeyDown = (field, index, e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    // Si es el último campo y no está vacío, añadir uno nuevo
+                    if (index === formData[field].length - 1 && e.target.value.trim()) {
+                        addField(field);
+                    }
+                }
+            };
+
+            const toggleTrimestre = (q) => {
+                setFormData(prev => ({
+                    ...prev,
+                    trimestre: prev.trimestre.includes(q) 
+                        ? prev.trimestre.filter(t => t !== q)
+                        : [...prev.trimestre, q]
+                }));
+            };
+
+            const getMatrixPosition = (impacto, friccion) => {
+                const positions = {
+                    'alto-baja': { top: '15%', left: '65%' },
+                    'alto-alta': { top: '15%', left: '15%' },
+                    'bajo-baja': { top: '65%', left: '65%' },
+                    'bajo-alta': { top: '65%', left: '15%' }
+                };
+                return positions[`${impacto}-${friccion}`] || { top: '50%', left: '50%' };
+            };
+
+            const handlePrint = () => {
+                window.print();
+            };
+
+            const PlusIcon = () => (
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+            );
+
+            const XIcon = () => (
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            );
+
+            const DownloadIcon = () => (
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+            );
+
+            return (
+                <div className="min-h-screen bg-gray-50 p-6">
+                    <div className="max-w-[1400px] mx-auto">
+                        <div className="flex justify-between items-center mb-6">
+                            <h1 className="text-2xl font-bold text-gray-900">Generador de Fichas de Iniciativa</h1>
+                            <div className="flex gap-3">
+                                <button
+                                    onClick={() => setShowPreview(!showPreview)}
+                                    className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition"
+                                >
+                                    {showPreview ? 'Editar' : 'Preview'}
+                                </button>
+                                {showPreview && (
+                                    <button
+                                        onClick={handlePrint}
+                                        className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 flex items-center gap-2 transition"
+                                    >
+                                        <DownloadIcon />
+                                        Guardar como PDF
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+
+                        {!showPreview ? (
+                            <div className="bg-white rounded-lg shadow p-6 space-y-6">
+                                {/* Nombre */}
+                                <div>
+                                    <label className="block text-sm font-semibold mb-2">Nombre Iniciativa</label>
+                                    <input
+                                        type="text"
+                                        value={formData.nombre}
+                                        onChange={(e) => setFormData(prev => ({ ...prev, nombre: e.target.value }))}
+                                        className="w-full p-3 border rounded"
+                                        placeholder="Nombre de la iniciativa"
+                                    />
+                                </div>
+
+                                {/* Descripción */}
+                                <div>
+                                    <label className="block text-sm font-semibold mb-2">Descripción</label>
+                                    <textarea
+                                        value={formData.descripcion}
+                                        onChange={(e) => setFormData(prev => ({ ...prev, descripcion: e.target.value }))}
+                                        className="w-full p-3 border rounded h-24"
+                                        placeholder="Descripción de la iniciativa"
+                                    />
+                                </div>
+
+                                {/* Retos y Soluciones */}
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <div className="flex justify-between items-center mb-2">
+                                            <label className="text-sm font-semibold">Retos</label>
+                                            <button onClick={() => addField('retos')} className="text-blue-600 hover:text-blue-700">
+                                                <PlusIcon />
+                                            </button>
+                                        </div>
+                                        {formData.retos.map((reto, idx) => (
+                                            <div key={idx} className="flex gap-2 mb-2">
+                                                <textarea
+                                                    value={reto}
+                                                    onChange={(e) => updateField('retos', idx, e.target.value)}
+                                                    onKeyDown={(e) => {
+                                                        if (e.key === 'Enter' && e.ctrlKey) {
+                                                            e.preventDefault();
+                                                            if (idx === formData.retos.length - 1 && e.target.value.trim()) {
+                                                                addField('retos');
+                                                            }
+                                                        }
+                                                    }}
+                                                    className="flex-1 p-2 border rounded text-sm h-20"
+                                                    placeholder={`Reto ${idx + 1} (Ctrl+Enter para añadir otro)`}
+                                                />
+                                                {formData.retos.length > 1 && (
+                                                    <button onClick={() => removeField('retos', idx)} className="text-red-500 hover:text-red-700">
+                                                        <XIcon />
+                                                    </button>
+                                                )}
+                                            </div>
+                                        ))}
+                                    </div>
+
+                                    <div>
+                                        <div className="flex justify-between items-center mb-2">
+                                            <label className="text-sm font-semibold">Cómo superarlos</label>
+                                            <button onClick={() => addField('soluciones')} className="text-blue-600 hover:text-blue-700">
+                                                <PlusIcon />
+                                            </button>
+                                        </div>
+                                        {formData.soluciones.map((sol, idx) => (
+                                            <div key={idx} className="flex gap-2 mb-2">
+                                                <textarea
+                                                    value={sol}
+                                                    onChange={(e) => updateField('soluciones', idx, e.target.value)}
+                                                    onKeyDown={(e) => {
+                                                        if (e.key === 'Enter' && e.ctrlKey) {
+                                                            e.preventDefault();
+                                                            if (idx === formData.soluciones.length - 1 && e.target.value.trim()) {
+                                                                addField('soluciones');
+                                                            }
+                                                        }
+                                                    }}
+                                                    className="flex-1 p-2 border rounded text-sm h-20"
+                                                    placeholder={`Solución ${idx + 1} (Ctrl+Enter para añadir otra)`}
+                                                />
+                                                {formData.soluciones.length > 1 && (
+                                                    <button onClick={() => removeField('soluciones', idx)} className="text-red-500 hover:text-red-700">
+                                                        <XIcon />
+                                                    </button>
+                                                )}
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                {/* Factores Clave */}
+                                <div>
+                                    <div className="flex justify-between items-center mb-2">
+                                        <label className="text-sm font-semibold">Factores Claves de Éxito</label>
+                                        <button onClick={() => addField('factores')} className="text-blue-600 hover:text-blue-700">
+                                            <PlusIcon />
+                                        </button>
+                                    </div>
+                                    {formData.factores.map((factor, idx) => (
+                                        <div key={idx} className="flex gap-2 mb-2">
+                                            <textarea
+                                                value={factor}
+                                                onChange={(e) => updateField('factores', idx, e.target.value)}
+                                                onKeyDown={(e) => {
+                                                    if (e.key === 'Enter' && e.ctrlKey) {
+                                                        e.preventDefault();
+                                                        if (idx === formData.factores.length - 1 && e.target.value.trim()) {
+                                                            addField('factores');
+                                                        }
+                                                    }
+                                                }}
+                                                className="flex-1 p-2 border rounded text-sm h-16"
+                                                placeholder={`Factor ${idx + 1} (Ctrl+Enter para añadir otro)`}
+                                            />
+                                            {formData.factores.length > 1 && (
+                                                <button onClick={() => removeField('factores', idx)} className="text-red-500 hover:text-red-700">
+                                                    <XIcon />
+                                                </button>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+
+                                {/* KPIs */}
+                                <div>
+                                    <div className="flex justify-between items-center mb-2">
+                                        <label className="text-sm font-semibold">KPIs/Métricas</label>
+                                        <button onClick={() => addField('kpis')} className="text-blue-600 hover:text-blue-700">
+                                            <PlusIcon />
+                                        </button>
+                                    </div>
+                                    {formData.kpis.map((kpi, idx) => (
+                                        <div key={idx} className="flex gap-2 mb-2">
+                                            <input
+                                                value={kpi}
+                                                onChange={(e) => updateField('kpis', idx, e.target.value)}
+                                                onKeyDown={(e) => handleKeyDown('kpis', idx, e)}
+                                                className="flex-1 p-2 border rounded text-sm"
+                                                placeholder={`KPI ${idx + 1} (Enter para añadir otro)`}
+                                            />
+                                            {formData.kpis.length > 1 && (
+                                                <button onClick={() => removeField('kpis', idx)} className="text-red-500 hover:text-red-700">
+                                                    <XIcon />
+                                                </button>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+
+                                {/* Evaluación de la Iniciativa en Matriz */}
+                                <div className="border rounded p-4 bg-gray-50">
+                                    <h3 className="font-semibold mb-3 text-sm">Posición de la Iniciativa en Matriz</h3>
+                                    <div className="flex gap-4">
+                                        <div className="flex-1">
+                                            <label className="block text-xs mb-1 font-medium">Impacto</label>
+                                            <select
+                                                value={formData.impacto}
+                                                onChange={(e) => setFormData(prev => ({ ...prev, impacto: e.target.value }))}
+                                                className="w-full p-2 border rounded text-sm"
+                                            >
+                                                <option value="bajo">Impacto Bajo</option>
+                                                <option value="alto">Impacto Alto</option>
+                                            </select>
+                                        </div>
+                                        <div className="flex-1">
+                                            <label className="block text-xs mb-1 font-medium">Fricción</label>
+                                            <select
+                                                value={formData.friccion}
+                                                onChange={(e) => setFormData(prev => ({ ...prev, friccion: e.target.value }))}
+                                                className="w-full p-2 border rounded text-sm"
+                                            >
+                                                <option value="baja">Fricción Baja</option>
+                                                <option value="alta">Fricción Alta</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Observaciones */}
+                                <div>
+                                    <label className="block text-sm font-semibold mb-2">Observaciones</label>
+                                    <textarea
+                                        value={formData.observaciones}
+                                        onChange={(e) => setFormData(prev => ({ ...prev, observaciones: e.target.value }))}
+                                        className="w-full p-3 border rounded h-24"
+                                        placeholder="Observaciones adicionales"
+                                    />
+                                </div>
+
+                                {/* Trimestre */}
+                                <div>
+                                    <label className="block text-sm font-semibold mb-2">Propuesta Lanzamiento</label>
+                                    <div className="flex gap-4">
+                                        {['Q1', 'Q2', 'Q3', 'Q4'].map(q => (
+                                            <label key={q} className="flex items-center gap-2 cursor-pointer">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={formData.trimestre.includes(q)}
+                                                    onChange={() => toggleTrimestre(q)}
+                                                    className="w-5 h-5 cursor-pointer"
+                                                />
+                                                <span className="text-sm font-medium">{q}</span>
+                                            </label>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        ) : (
+                            <div id="ficha-preview" className="bg-white rounded-lg shadow p-4">
+                                {/* Header */}
+                                <div className="p-4 mb-3 border-4 border-black" style={{backgroundColor: '#FF8C00'}}>
+                                    <h1 className="text-2xl font-bold uppercase">{formData.nombre || 'NOMBRE INICIATIVA'}</h1>
+                                </div>
+
+                                {/* Descripción */}
+                                <div className="border-2 border-black p-3 mb-3" style={{maxHeight: '100px', overflow: 'auto'}}>
+                                    <p className="font-semibold mb-1 text-sm">Descripción:</p>
+                                    <p className="text-sm leading-snug whitespace-pre-wrap">{formData.descripcion}</p>
+                                </div>
+
+                                {/* Main Grid */}
+                                <div className="grid grid-cols-12 gap-3 mb-3">
+                                    {/* Retos y Soluciones */}
+                                    <div className="col-span-6 border-2 border-black p-3 relative" style={{height: '400px'}}>
+                                        <div className="grid grid-cols-2 gap-4 h-full">
+                                            <div style={{maxHeight: '100%', overflow: 'auto'}}>
+                                                <p className="font-semibold mb-1 text-sm">Retos:</p>
+                                                <div className="space-y-1">
+                                                    {formData.retos.filter(r => r).map((reto, idx) => (
+                                                        <p key={idx} className="text-sm leading-snug">{reto}</p>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                            <div className="border-l-2 border-dashed pl-4" style={{borderColor: '#EAB308', maxHeight: '100%', overflow: 'auto'}}>
+                                                <p className="font-semibold mb-1 text-sm">Cómo superarlos:</p>
+                                                <div className="space-y-1">
+                                                    {formData.soluciones.filter(s => s).map((sol, idx) => (
+                                                        <p key={idx} className="text-sm leading-snug">{sol}</p>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Factores Clave */}
+                                    <div className="col-span-3 border-2 border-black p-3" style={{height: '400px', overflow: 'auto'}}>
+                                        <p className="font-semibold mb-1 text-sm">Factores Claves de Éxito:</p>
+                                        <div className="space-y-1">
+                                            {formData.factores.filter(f => f).map((factor, idx) => (
+                                                <p key={idx} className="text-sm leading-snug">{factor}</p>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    {/* KPIs y Matriz */}
+                                    <div className="col-span-3 space-y-3">
+                                        <div className="border-2 border-black p-3" style={{minHeight: '90px', maxHeight: '90px', overflow: 'auto'}}>
+                                            <p className="font-semibold mb-1 underline text-sm">KPIs/Métricas</p>
+                                            <p className="text-sm leading-snug">
+                                                {formData.kpis.filter(k => k).map((kpi, idx) => (
+                                                    <span key={idx}>
+                                                        {idx > 0 && ' '}
+                                                        <strong>{idx + 1})</strong> {kpi}
+                                                        {idx < formData.kpis.filter(k => k).length - 1 && ' • '}
+                                                    </span>
+                                                ))}
+                                            </p>
+                                        </div>
+
+                                        {/* Matriz */}
+                                        <div className="border-2 border-black p-3">
+                                            <p className="text-sm font-semibold mb-2">Matriz Impacto/Fricción</p>
+                                            <div className="relative bg-white border border-black" style={{width: '280px', height: '280px'}}>
+                                                {/* Grid lines */}
+                                                <div className="absolute inset-0 grid grid-cols-2 grid-rows-2">
+                                                    <div className="border-r border-b" style={{borderColor: '#EAB308'}}></div>
+                                                    <div className="border-b" style={{borderColor: '#EAB308'}}></div>
+                                                    <div className="border-r" style={{borderColor: '#EAB308'}}></div>
+                                                    <div></div>
+                                                </div>
+                                                
+                                                {/* Labels */}
+                                                <div style={{position: 'absolute', left: '-35px', top: '50%', transform: 'translateY(-50%) rotate(-90deg)', fontSize: '10px', fontWeight: '600'}}>
+                                                    Fricción
+                                                </div>
+                                                <div className="absolute left-1 top-1 text-xs text-gray-600" style={{fontSize: '8px'}}>Alta</div>
+                                                <div className="absolute left-1 bottom-1 text-xs text-gray-600" style={{fontSize: '8px'}}>Baja</div>
+                                                <div style={{position: 'absolute', bottom: '0', left: '50%', transform: 'translateX(-50%) translateY(16px)', fontSize: '10px', fontWeight: '600'}}>
+                                                    Impacto
+                                                </div>
+                                                <div className="absolute bottom-1 left-1 text-xs text-gray-600" style={{fontSize: '8px'}}>Bajo</div>
+                                                <div className="absolute bottom-1 right-1 text-xs text-gray-600" style={{fontSize: '8px'}}>Alto</div>
+
+                                                {/* Item - Punto único para la iniciativa */}
+                                                {(() => {
+                                                    const pos = getMatrixPosition(formData.impacto, formData.friccion);
+                                                    return (
+                                                        <div
+                                                            className="absolute rounded-full"
+                                                            style={{ 
+                                                                top: pos.top, 
+                                                                left: pos.left,
+                                                                width: '12px',
+                                                                height: '12px',
+                                                                backgroundColor: '#2563EB',
+                                                                transform: 'translate(-50%, -50%)'
+                                                            }}
+                                                            title={formData.nombre || 'Iniciativa'}
+                                                        />
+                                                    );
+                                                })()}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Pie de página: Observaciones y Trimestres en la misma línea */}
+                                <div className="grid grid-cols-12 gap-3">
+                                    {/* Observaciones - lado izquierdo */}
+                                    <div className="col-span-9 border-2 border-black p-3" style={{height: '140px', overflow: 'auto'}}>
+                                        <p className="font-semibold mb-1 text-sm">Observaciones:</p>
+                                        <p className="text-sm leading-snug whitespace-pre-wrap">{formData.observaciones}</p>
+                                    </div>
+                                    
+                                    {/* Trimestre - lado derecho */}
+                                    <div className="col-span-3 border-2 border-black p-3" style={{height: '140px'}}>
+                                        <p className="font-semibold mb-2 text-sm">Propuesta Lanzamiento:</p>
+                                        <div className="grid grid-cols-2 gap-2">
+                                            {['Q1', 'Q2', 'Q3', 'Q4'].map(q => (
+                                                <div key={q} className="flex items-center gap-2">
+                                                    <div 
+                                                        className={`w-6 h-6 border-2 border-black`}
+                                                        style={{backgroundColor: formData.trimestre.includes(q) ? '#000000' : '#FFFFFF'}}
+                                                    ></div>
+                                                    <span className="text-sm font-medium">{q}</span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        ReactDOM.render(<InitiativeGenerator />, document.getElementById('app'));
+    </script>
+</body>
+</html>
